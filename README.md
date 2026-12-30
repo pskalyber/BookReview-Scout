@@ -3,7 +3,7 @@
 
 <br>
 <div align="center">
-  <img src="./images/screenshot.jpg" alt="BookReview Scouter Screenshot" width="100%" style="border: 1px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
+  <img src="./images/screenshot_kyobobook.jpg" alt="BookReview Scouter Screenshot" width="100%" style="border: 1px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
 </div>
 <br>
 
@@ -13,8 +13,9 @@
 
 ---
 
-## 🚀 Key Features (v2.0 Vision)
+## 🚀 Key Features (v2.0)
 - **Omni-channel Badge**: 교보문고, YES24, 알라딘 어느 곳을 방문하더라도 타 서점의 평점을 한눈에 확인 가능.
+- **알라딘 온라인중고 지원**: 중고 상품 페이지(장바구니 버튼 위)와 중고 목록 페이지(탭 상단)에 교보문고, YES24, 알라딘 평점을 함께 표시.
 - **Real-time Synchronization**: ISBN-13 기반의 실시간 데이터 파싱 및 매칭.
 - **Minimalist UI**: 기존 웹 UI의 사용자 경험을 해치지 않는 네이티브 스타일의 배지 디자인.
 - **Privacy-First**: 어떠한 개인정보도 수집하지 않는 로컬 구동 방식.
@@ -22,10 +23,10 @@
 ---
 
 ## 📖 Roadmap
-현재 V2 (Cross-Site Support) 프로젝트가 진행 중입니다. Projects 탭에서 진행 상황을 확인하실 수 있습니다.
+V2 (Cross-Site Support)까지 구현되었습니다.
 - [x] v1.0: 교보문고 전용 배지 노출 및 기본 파싱 로직 구현.
 - [x] v1.1: 예외 처리 강화 (리뷰 없음, 검색 결과 없음 등 처리).
-- [ ] v2.0: 모든 주요 서점(YES24, 알라딘 포함) 크로스 도메인 동작 지원.
+- [x] v2.0: 모든 주요 서점(YES24, 알라딘 포함) 크로스 도메인 동작 및 알라딘 온라인중고 페이지 지원, 교보문고 개편 대응.
 
 ---
 

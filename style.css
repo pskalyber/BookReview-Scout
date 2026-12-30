@@ -11,6 +11,19 @@
     width: auto; /* 자동으로 너비 조절 */
 }
 
+/* 알라딘 온라인중고 상품: 장바구니 담기 버튼 위 */
+#review-bridge-container.used-item {
+    clear: both;
+}
+
+/* 알라딘 중고 목록: 도서 정보와 [전체 중고] 탭 사이에 한 줄로 배치 */
+#review-bridge-container.used-list {
+    box-sizing: border-box;
+    clear: both;
+    justify-content: center;
+    margin: 0;
+}
+
 /* 2. 배지 기본 스타일 */
 #review-bridge-container .review-badge {
     display: inline-flex;
