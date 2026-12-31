@@ -36,3 +36,18 @@
 2. 권한이나 데이터 처리가 바뀌면 `PRIVACY.md`(영문, 국문)와 스토어의 권한 요청 이유를 함께 고친다.
 3. `manifest.json`, `background.js`, `content.js`, `style.css`, `icons/`만 zip으로 묶어 `dist/`(git 제외)에 둔다.
 4. Chrome 웹 스토어 개발자 대시보드에 업로드한다 (수동).
+
+스토어 입력용 문구는 `store/STORE_LISTING.md`에 있다. `dist/`는 git에 없으므로 다른 PC에서는 zip을 다시 만든다.
+
+```
+git archive -o dist/BookReview-Scouter-<버전>.zip HEAD manifest.json background.js content.js style.css icons/icon128.png
+```
+
+(`dist/` 폴더가 없으면 먼저 만든다.)
+
+## 현재 상태 (2026-12-31)
+
+- v2.0.1 코드는 `main`에 푸시됨.
+- 스토어 업로드는 아직 확인되지 않음 (사용자가 대시보드에서 직접 진행). 올릴 파일은 2.0.1 zip.
+- 스토어 이미지는 기존 것을 그대로 사용하기로 함.
+- 남은 과제: 스크린샷 갱신(교보문고 개편, 중고 페이지), "검색 결과 없음"과 "리뷰 0건" 구분(#5는 닫혀 있지만 미구현), 로그인한 실제 Chrome에서 확인.
