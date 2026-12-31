@@ -1,5 +1,16 @@
 const extractISBN = (text) => text.replace(/-/g, "").match(/\d{13}|\d{9}[\dXx]/)?.[0] || null;
 
+// parseSearchPage는 { count, rating, detailUrl }를 돌려주고, 페이지를 읽지 못하면 null을 돌려줍니다.
+const noResult = (searchUrl) => ({ count: "0", rating: "0", detailUrl: searchUrl });
+
+// 평점 영역이 없으면 리뷰 0건, 영역은 있는데 리뷰 수를 읽지 못하면 실패(null)입니다.
+const readReview = (box, countSelector, ratingSelector, detailUrl) => {
+  if (!box) return { count: "0", rating: "0", detailUrl };
+  const count = box.querySelector(countSelector)?.textContent.replace(/[^0-9]/g, "");
+  const rating = box.querySelector(ratingSelector)?.textContent.trim() || "0";
+  return count ? { count, rating, detailUrl } : null;
+};
+
 const SITE_CONFIG = {
   kyobo: {
     name: "교보문고",
@@ -26,19 +37,27 @@ const SITE_CONFIG = {
     },
     parseSearchPage: (html, searchUrl) => {
       const doc = new DOMParser().parseFromString(html, "text/html");
+      // 검색 결과가 없어도 추천 상품이 .prod_item으로 남으므로 안내 문구를 먼저 확인합니다.
+      if (doc.querySelector("#search_result_count_text")?.textContent.includes("검색 결과가 없")) {
+        return noResult(searchUrl);
+      }
+
       const firstResult = doc.querySelector(".prod_item");
-      if (!firstResult) return { count: "0", rating: "0", detailUrl: searchUrl };
-      
-      const rating = firstResult.querySelector(".review_klover_box > .review_klover_text ")?.innerText.trim() || "0";
-      const count = firstResult.querySelector(".review_klover_box > .review_desc")?.innerText.replace(/[^0-9]/g, "") || "0";
-      const detailUrl = firstResult.querySelector("a.prod_info")?.href || searchUrl;
-      return { count, rating, detailUrl };
+      const link = firstResult?.querySelector("a.prod_info");
+      if (!link) return null;
+
+      return readReview(
+        firstResult.querySelector(".review_klover_box"),
+        ".review_desc",
+        ".review_klover_text",
+        link.href || searchUrl
+      );
     }
   },
   yes24: {
     name: "YES24",
     urlPatterns: ["*://www.yes24.com/product/goods/*"],
-    searchUrl: (isbn) => `https://www.yes24.com/product/search?domain=book&query=${isbn}`,
+    searchUrl: (isbn) => `https://www.yes24.com/product/search?domain=ALL&query=${isbn}`,
     getISBN: () => {
       // 1. Try JSON-LD
       try {
@@ -81,51 +100,24 @@ const SITE_CONFIG = {
     },
     parseSearchPage: (html, searchUrl) => {
       const doc = new DOMParser().parseFromString(html, "text/html");
-      const hasNoResult = doc.querySelector(".sch_rslt_list")?.innerText.includes("검색결과가 없습니다.");
-      if (hasNoResult) return { count: "0", rating: "0", detailUrl: searchUrl };
+      if (doc.querySelector(".noData.schData, #goodsListWrap .noData")) return noResult(searchUrl);
 
       const firstResult = doc.querySelector("#yesSchList li:first-child");
-      if (!firstResult) return { count: "0", rating: "0", detailUrl: searchUrl };
+      const href = firstResult?.querySelector(".gd_name")?.getAttribute("href");
+      if (!href) return null;
 
-      const rating = firstResult.querySelector(".rating_grade em")?.innerText.trim() || "0";
-      const countText = firstResult.querySelector(".info_rating .txC_blue")?.innerText || "";
-      const count = countText.replace(/[^0-9]/g, "") || "0";
-      const detailUrl = "https://www.yes24.com" + (firstResult.querySelector(".gd_name")?.getAttribute("href") || "");
-      
-      return { count, rating, detailUrl };
+      return readReview(
+        firstResult.querySelector(".info_rating:not(.notRating)"),
+        ".txC_blue",
+        ".rating_grade em",
+        "https://www.yes24.com" + href
+      );
     }
   },
   aladin: {
     name: "알라딘",
     urlPatterns: ["*://www.aladin.co.kr/shop/wproduct.aspx*", "*://www.aladin.co.kr/shop/*/wuseditemall.aspx*"],
-    searchUrl: (isbn) => `https://www.aladin.co.kr/search/wsearchresult.aspx?SearchTarget=Book&SearchWord=${isbn}`,
-    // 품절 도서 등은 알라딘 검색에 나오지 않을 수 있어, 검색 결과가 없으면 새 상품 페이지를 직접 조회합니다.
-    // 중고 페이지에서는 같은 ISBN의 다른 판본이 열리지 않도록 새 상품의 ItemId를 사용합니다.
-    fallbackUrl: (isbn) => {
-      const base = "https://www.aladin.co.kr/shop/wproduct.aspx";
-      const usedPageType = SITE_CONFIG.aladin.getUsedPageType?.();
-      let itemId = null;
-      if (usedPageType === "usedList") {
-        itemId = new URLSearchParams(window.location.search).get("ItemId");
-      } else if (usedPageType === "usedItem") {
-        const link = document.querySelector('.Ere_prod_bookwrap .Ritem a[href*="wproduct.aspx?ItemId="]');
-        itemId = link ? new URL(link.href).searchParams.get("ItemId") : null;
-      }
-      return itemId ? `${base}?ItemId=${itemId}` : `${base}?ISBN=${isbn}`;
-    },
-    parseProductPage: (html, productUrl) => {
-      const doc = new DOMParser().parseFromString(html, "text/html");
-      for (const script of doc.querySelectorAll('script[type="application/ld+json"]')) {
-        // JSON-LD에 제어 문자가 섞여 파싱에 실패할 수 있어 필요한 값만 추출합니다.
-        const block = script.textContent.match(/"aggregateRating"\s*:\s*\{[^}]*\}/)?.[0];
-        if (!block) continue;
-        const rating = block.match(/"ratingValue"\s*:\s*"?([\d.]+)/)?.[1] || "0";
-        const count = block.match(/"reviewCount"\s*:\s*"?(\d+)/)?.[1] || "0";
-        const detailUrl = doc.querySelector('meta[property="og:url"]')?.content || productUrl;
-        return { count, rating, detailUrl };
-      }
-      return null;
-    },
+    searchUrl: (isbn) => `https://www.aladin.co.kr/search/wsearchresult.aspx?SearchTarget=All&SearchWord=${isbn}`,
     // 품절 도서 등은 알라딘 검색에 나오지 않을 수 있어, 검색 결과가 없으면 새 상품 페이지를 직접 조회합니다.
     // 중고 페이지에서는 같은 ISBN의 다른 판본이 열리지 않도록 새 상품의 ItemId를 사용합니다.
     fallbackUrl: (isbn) => {
@@ -223,17 +215,20 @@ const SITE_CONFIG = {
     },
     parseSearchPage: (html, searchUrl) => {
       const doc = new DOMParser().parseFromString(html, "text/html");
+      if (doc.querySelector('[id*="NoResult"]')) return noResult(searchUrl);
+
       const firstResult = doc.querySelector(".ss_book_box");
-      if (!firstResult) return { count: "0", rating: "0", detailUrl: searchUrl };
+      if (!firstResult?.querySelector(".ss_book_list")) return null;
 
-      const rating = firstResult.querySelector(".star_score")?.innerText.trim() || "0";
-      
-      const countEl = firstResult.querySelector(".star_score + a");
-      const count = countEl ? countEl.innerText.replace(/[^0-9]/g, "") : "0";
-      
-      const detailUrl = firstResult.querySelector(".cover_area > a")?.href || searchUrl;
+      // 외국도서는 표지 영역의 구조가 달라 제목 링크를 사용합니다.
+      const href = firstResult.querySelector("a.bo3")?.getAttribute("href");
+      const detailUrl = href ? new URL(href, searchUrl).href : searchUrl;
+      const star = firstResult.querySelector(".star_score");
+      // 리뷰가 없는 상품에는 별점 영역이 없습니다.
+      if (!star) return { count: "0", rating: "0", detailUrl };
 
-      return { count, rating, detailUrl };
+      const count = firstResult.querySelector(".star_score + a")?.textContent.replace(/[^0-9]/g, "");
+      return count ? { count, rating: star.textContent.trim() || "0", detailUrl } : null;
     }
   }
 };
@@ -316,8 +311,17 @@ const main = async (retryCount = 0) => {
 
     const showBadge = (data) => {
       badge.textContent = "";
-      badge.href = data.detailUrl;
       badge.target = "_blank";
+
+      // 읽지 못한 경우는 0개와 구분해 표시하고, 직접 확인할 수 있게 검색 페이지로 연결합니다.
+      if (!data) {
+        badge.classList.add("failed");
+        badge.href = searchUrl;
+        badge.textContent = `${siteToParse.name} 확인 실패`;
+        console.warn(`BookReview Scouter: Could not read reviews from ${siteToParse.name}.`);
+        return;
+      }
+      badge.href = data.detailUrl;
 
       const count = document.createElement("strong");
       count.textContent = data.count;
@@ -333,14 +337,13 @@ const main = async (retryCount = 0) => {
 
     chrome.runtime.sendMessage({ action: "fetchHTML", url: searchUrl }, (response) => {
       if (!response?.success) {
-        badge.remove();
-        console.error(`BookReview Scouter: Failed to fetch from ${siteToParse.name}.`, response?.error);
-        return;
+        console.warn(`BookReview Scouter: Failed to fetch from ${siteToParse.name}.`, response?.error);
+        return showBadge(null);
       }
 
       const data = siteToParse.parseSearchPage(response.html, searchUrl);
-      // 검색 결과가 없으면 상품 페이지를 한 번 더 확인합니다.
-      const fallbackUrl = data.count === "0" && siteToParse.fallbackUrl?.(isbn);
+      // 검색 결과가 없거나 읽지 못하면 상품 페이지를 한 번 더 확인합니다.
+      const fallbackUrl = (!data || data.count === "0") && siteToParse.fallbackUrl?.(isbn);
       if (!fallbackUrl) return showBadge(data);
 
       chrome.runtime.sendMessage({ action: "fetchHTML", url: fallbackUrl }, (fallback) => {

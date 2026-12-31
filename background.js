@@ -12,6 +12,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "fetchHTML") {
     fetchPage(request.url)
       .then(response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const finalUrl = response.url;
         return response.text().then(html => ({ html, finalUrl }));
       })

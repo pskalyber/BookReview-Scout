@@ -65,3 +65,10 @@
     color: #e67e22; /* 좀 더 부드러운 주황색 */
     font-weight: 700;
 }
+
+/* 5. 리뷰 정보를 읽지 못한 경우 */
+#review-bridge-container .review-badge.failed {
+    background-color: #f4f4f4;
+    border-style: dashed;
+    color: #777;
+}
